@@ -1,4 +1,5 @@
 import { WORLD_SIZE, HALF } from './terrain.js';
+import { touchWords } from './touch.js';
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -34,7 +35,7 @@ export class HUD {
   set(id, value) {
     if (this.cache[id] === value) return;
     this.cache[id] = value;
-    $(id).textContent = value;
+    $(id).textContent = touchWords(value);
   }
 
   style(id, prop, value) {
@@ -54,7 +55,7 @@ export class HUD {
   toast(text, kind = '', ms = 3800) {
     const t = document.createElement('div');
     t.className = 'toast ' + kind;
-    t.textContent = text;
+    t.textContent = touchWords(text);
     this.toastsEl.appendChild(t);
     while (this.toastsEl.children.length > 4) this.toastsEl.firstChild.remove();
     setTimeout(() => t.classList.add('out'), ms);

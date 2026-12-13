@@ -2,7 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#1b120c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>DUNES</title>
   <meta name="description" content="DUNES: survive the singing sands of Oshar. A low-poly open-world desert survival game." />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='30' fill='%23e8a15c'/><path d='M8 44 Q24 30 36 40 T60 36 V60 H8Z' fill='%238c4a32'/><path d='M30 10 L36 26 L30 34 L24 26Z' fill='%238fe9ff'/></svg>" />
@@ -43,7 +47,7 @@
 
     <div id="prompt" class="hidden"><div id="promptKey">E</div><div id="promptText">Harvest</div><div id="promptRing"><div id="promptRingFill"></div></div></div>
     <div id="crosshair"></div>
-    <div id="vehicleHud" class="hidden"><span id="speedNum">0</span><span class="unit">KM/H</span><div id="boostTag">BOOST</div><div id="boostBar"><div id="boostFill"></div></div><div class="vhint">Shift boost · Space drift</div></div>
+    <div id="vehicleHud" class="hidden"><span id="speedNum">0</span><span class="unit">KM/H</span><div id="boostTag">BOOST</div><div id="boostBar"><div id="boostFill"></div></div><div class="vhint kbOnly">Shift boost · Space drift</div></div>
     <div id="flash"></div>
   </div>
 
@@ -58,7 +62,7 @@
         <button id="btnHow">How to play</button>
         <button id="btnSettings">Settings</button>
       </div>
-      <div class="foot">Best with headphones · Click the world to capture the mouse</div>
+      <div class="foot"><span class="kbOnly">Best with headphones · Click the world to capture the mouse</span><span class="touchOnly">Best with headphones · Play in landscape for the widest view</span></div>
       <div class="credits">Music: “Dune Legacy” by Luminewave and “Dune” by Audioknap, via Pixabay. Reactive score and sound design made in code.</div>
     </div>
   </div>
@@ -71,14 +75,14 @@
           <h3>Your contract</h3>
           <p>Harvest <b><span class="goalN">20</span> shards of sunglass</b>, the glowing blue crystals that grow in open sand. Then reach the <b>signal beacon</b>, the orange light pillar to the south-east, and call your lift.</p>
           <h3>Stay alive</h3>
-          <p>No water to worry about. You heal on your own a few seconds after a hit, and fully at <b>condensers</b> on the rock mesas. <b>Supply caches</b> hold med kits and thrum stakes. Lost your skimmer? Press <b>R</b> and it flies to you.</p>
+          <p>No water to worry about. You heal on your own a few seconds after a hit, and fully at <b>condensers</b> on the rock mesas. <b>Supply caches</b> hold med kits and thrum stakes. Lost your skimmer? <span class="kbOnly">Press <b>R</b></span><span class="touchOnly">Tap <b>Call</b></span> and it flies to you.</p>
           <h3>The Veil Ray</h3>
           <p>A ray the size of a cathedral swims under the dunes and hunts by <b>vibration</b>. Running, harvesting and the skimmer's engine all make noise. When the ground boils beneath you, <b>sprint</b>. A hit hurts but will not kill you outright. It cannot reach you on <b>rock</b>. Sandstorms muffle your footsteps.</p>
           <p>Plant a <b>thrum stake</b> to lure it away.</p>
         </div>
         <div>
           <h3>Controls</h3>
-          <table class="keys">
+          <table class="keys kbOnly">
             <tr><td>W A S D</td><td>Move / steer</td></tr>
             <tr><td>Mouse</td><td>Look (click to capture)</td></tr>
             <tr><td>Shift</td><td>Sprint / boost</td></tr>
@@ -93,6 +97,17 @@
             <tr><td>Gamepad</td><td>Sticks move and look · A jump · X use · Y board · B sneak · RT sprint · LB stake · RB call skimmer · Start pause</td></tr>
             <tr><td>Touch</td><td>Left side moves, right side looks, buttons for the rest</td></tr>
           </table>
+          <table class="keys touchOnly">
+            <tr><td>Left thumb</td><td>Drag to move / steer</td></tr>
+            <tr><td>Right side</td><td>Drag anywhere to look</td></tr>
+            <tr><td>Use</td><td>Hold to harvest / use (glows when something is in reach)</td></tr>
+            <tr><td>Run · Sneak</td><td>Tap to toggle</td></tr>
+            <tr><td>Jump</td><td>Jump (Drift in the skimmer)</td></tr>
+            <tr><td>Board</td><td>Board or leave the skimmer (glows when close)</td></tr>
+            <tr><td>Stake</td><td>Plant a thrum stake</td></tr>
+            <tr><td>Call</td><td>Call the skimmer to you</td></tr>
+            <tr><td>Map · ❚❚</td><td>Large map · Pause (top right)</td></tr>
+          </table>
         </div>
       </div>
       <button class="back">Back</button>
@@ -105,7 +120,7 @@
       <label class="row">Graphics
         <select id="setQuality"><option value="high">High (bloom, sharp shadows)</option><option value="low">Performance</option></select>
       </label>
-      <label class="row">Mouse sensitivity <input id="setSens" type="range" min="0.3" max="2.5" step="0.1" value="1" /></label>
+      <label class="row">Look sensitivity <input id="setSens" type="range" min="0.3" max="2.5" step="0.1" value="1" /></label>
       <label class="row">Volume <input id="setVol" type="range" min="0" max="1" step="0.05" value="0.8" /></label>
       <label class="row">Music <input id="setMusic" type="checkbox" checked /></label>
       <label class="row">Invert look <input id="setInvert" type="checkbox" /></label>

@@ -14,7 +14,7 @@ import {
 import { Sky } from './sky.js';
 import { Audio } from './audio.js';
 import { Input } from './input.js';
-import { setupTouch, pollGamepad } from './touch.js';
+import { setupTouch, pollGamepad, updateTouch, releaseTouch, isTouch, detectTouch } from './touch.js';
 import { Player, Skimmer } from './player.js';
 import { Creature } from './creature.js';
 import { ParticlePool, StormField } from './particles.js';
@@ -56,7 +56,9 @@ composer.addPass(lens);
 composer.addPass(new OutputPass());
 
 const perf = { scale: 1, avg: 1 / 60, slow: 0, fast: 0, last: performance.now() };
-const maxRatio = () => Math.min(window.devicePixelRatio, settings.quality === 'high' ? 2 : 1);
+detectTouch();
+// phones have very dense screens: cap the render scale there to keep it smooth and cool
+const maxRatio = () => Math.min(window.devicePixelRatio, settings.quality === 'high' ? (isTouch() ? 1.5 : 2) : 1);
 function applyQuality() {
   const high = settings.quality === 'high';
   if (!settings.adaptive) perf.scale = 1;
@@ -73,6 +75,8 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+window.visualViewport?.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 250));
 
 // ---------------------------------------------------------------- world
 const audio = new Audio();
@@ -302,6 +306,8 @@ function startGame(fromSave) {
   showScreen(null);
   hud.show(true);
   input.lock();
+  // on phones, go fullscreen so the browser bars do not eat the view (ignored where unsupported)
+  if (isTouch() && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {});
   if (fromSave) {
     const ch = G.chapter; G.chapter = -1; setChapter(ch);
     hud.toast('Expedition resumed', 'good', 2500);
@@ -355,7 +361,7 @@ function applySave(d) {
 }
 function continueGame() { const d = readSave(); if (d) startGame(d); else startGame(); }
 window.addEventListener('beforeunload', saveGame);
-document.addEventListener('visibilitychange', () => { if (document.hidden) saveGame(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); if (isTouch()) pause(); } });
 
 // ---------------------------------------------------------------- tutorial hints
 function hint(id, text, ms = 5000) {
@@ -435,6 +441,7 @@ function closeBench() {
 function pause() {
   if (G.mode !== 'play') return;
   G.mode = 'pause';
+  releaseTouch();
   showScreen('pause');
 }
 function resume() {
@@ -916,6 +923,7 @@ function updateHUD() {
     hud.set('promptText', G.mounted ? 'Leave skimmer' : 'Board skimmer');
     hud.toggle('promptRing', 'hidden', true);
   } else hud.toggle('prompt', 'hidden', true);
+  updateTouch({ riding: G.mounted, canUse: !!it, canBoard: nearSkimmer || (G.mounted && skimmer.speed <= 3) });
 
   hud.toggle('vehicleHud', 'hidden', !G.mounted);
   if (G.mounted) { hud.set('speedNum', Math.round(skimmer.speed * 3.6)); hud.toggle('boostTag', 'on', skimmer.boosting); hud.style('boostFill', 'width', `${(skimmer.boostEnergy * 100).toFixed(0)}%`); }
