@@ -307,7 +307,12 @@ function startGame(fromSave) {
   hud.show(true);
   input.lock();
   // on phones, go fullscreen so the browser bars do not eat the view (ignored where unsupported)
-  if (isTouch() && !document.fullscreenElement) document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })?.catch?.(() => {});
+  if (isTouch() && !document.fullscreenElement) {
+    // fullscreen, then hold the screen in landscape where the browser allows it (Android)
+    document.documentElement.requestFullscreen?.({ navigationUI: 'hide' })
+      ?.then?.(() => screen.orientation?.lock?.('landscape').catch(() => {}))
+      ?.catch?.(() => {});
+  }
   if (fromSave) {
     const ch = G.chapter; G.chapter = -1; setChapter(ch);
     hud.toast('Expedition resumed', 'good', 2500);
@@ -362,6 +367,9 @@ function applySave(d) {
 function continueGame() { const d = readSave(); if (d) startGame(d); else startGame(); }
 window.addEventListener('beforeunload', saveGame);
 document.addEventListener('visibilitychange', () => { if (document.hidden) { saveGame(); if (isTouch()) pause(); } });
+// phones play in landscape only: pause while the phone is held upright (the rotate card covers the screen)
+const portraitPhone = window.matchMedia('(orientation: portrait) and (max-width: 760px)');
+portraitPhone.addEventListener?.('change', (e) => { if (e.matches && isTouch()) pause(); });
 
 // ---------------------------------------------------------------- tutorial hints
 function hint(id, text, ms = 5000) {

@@ -286,19 +286,15 @@ body.touch.playing #touchUI { display: block; }
   body.touch #chapterTitle { font-size: 30px; }
 }
 
-/* phones in portrait: stack the HUD along the top edge, controls along the bottom */
+/* phones are landscape only: in portrait, cover everything with a "rotate" card */
+#rotate { display: none; }
 @media (orientation: portrait) and (max-width: 760px) {
-  :root { --tb: 56px; }
-  body.touch #rightPanel { top: calc(var(--sat) + 8px); left: calc(var(--sal) + 12px); right: auto; align-items: flex-start; }
-  body.touch #compass { top: calc(var(--sat) + 58px); width: calc(100vw - 24px); }
-  body.touch #vitals { top: calc(var(--sat) + 94px); width: calc(100vw - 24px); }
-  body.touch #topLeft { top: calc(var(--sat) + 132px); max-width: 72vw; }
-  body.touch #objSub { display: block; }
-  body.touch #toasts { top: calc(var(--sat) + 220px); width: 92vw; }
-  body.touch #prompt { top: 54%; }
-  body.touch #vehicleHud { bottom: calc(var(--sab) + 3 * var(--tb) + 60px); }
-  body.touch #chapterCard { top: 40%; }
-  #stickZone { width: 46vw; height: 45%; }
-  #stickBase { width: 120px; height: 120px; left: calc(var(--sal) + 18px); bottom: calc(var(--sab) + 40px); }
-  #touchBtns { gap: 8px; right: calc(var(--sar) + 10px); }
+  body.touch #rotate { display: flex; position: fixed; inset: 0; z-index: 100; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    padding: 24px; text-align: center; background: radial-gradient(ellipse at 50% 40%, #3a2012, #140b06 75%); color: var(--ink); touch-action: none; }
+  #rotate .phone { width: 64px; height: 108px; border: 3px solid var(--accent); border-radius: 12px; position: relative; animation: turn 2.4s ease-in-out infinite; }
+  #rotate .phone::after { content: ''; position: absolute; left: 50%; bottom: 8px; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: var(--accent); }
+  #rotate h2 { font-size: 26px; margin: 0; }
+  #rotate p { margin: 0; color: var(--dim); font-size: 16px; max-width: 280px; }
 }
+@keyframes turn { 0%, 25% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { #rotate .phone { animation: none; transform: rotate(-90deg); } }
