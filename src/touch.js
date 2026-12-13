@@ -1,48 +1,71 @@
 // On-screen controls for phones and tablets, plus gamepad polling.
 // Both feed the same Input object as the keyboard: analog axes and "virtual" keys.
 
+export const isTouch = () => document.body.classList.contains('touch');
+
+/** Detect a touch-first device and tag <body> so CSS and text can adapt. */
+export function detectTouch() {
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches || ('ontouchstart' in window && navigator.maxTouchPoints > 0);
+  document.body.classList.toggle('touch', !!coarse);
+  return !!coarse;
+}
+
+// Buttons: key they press, label on foot, label in the skimmer (null hides it there).
+const BUTTONS = [
+  { key: 'KeyE', label: 'Use', ride: null, cls: 'big use' },
+  { key: 'Space', label: 'Jump', ride: 'Drift' },
+  { key: 'ShiftLeft', label: 'Run', ride: 'Boost', toggle: true },
+  { key: 'KeyC', label: 'Sneak', ride: null, toggle: true },
+  { key: 'KeyQ', label: 'Stake', ride: 'Stake' },
+  { key: 'KeyF', label: 'Board', ride: 'Leave', cls: 'board' },
+  { key: 'KeyR', label: 'Call', ride: null },
+];
+
+let ui = null;
+
 export function setupTouch(input, root) {
-  const coarse = window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
-  if (!coarse) return null;
-  document.body.classList.add('touch');
+  if (!detectTouch()) return null;
   const el = document.createElement('div');
   el.id = 'touchUI';
   el.innerHTML = `
-    <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
     <div id="lookZone"></div>
-    <div id="touchBtns">
-      <button data-key="KeyE" class="tb big">Use</button>
-      <button data-key="Space" class="tb">Jump</button>
-      <button data-key="ShiftLeft" class="tb" data-toggle="1">Run</button>
-      <button data-key="KeyC" class="tb" data-toggle="1">Sneak</button>
-      <button data-key="KeyQ" class="tb">Stake</button>
-      <button data-key="KeyF" class="tb">Board</button>
-      <button data-key="KeyR" class="tb">Call</button>
-      <button data-key="KeyM" class="tb small">Map</button>
-      <button data-key="Escape" class="tb small">Pause</button>
-    </div>`;
+    <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div></div>
+    <div id="touchTop">
+      <button data-key="KeyM" class="tb pill">Map</button>
+      <button data-key="Escape" class="tb pill" aria-label="Pause">❚❚</button>
+    </div>
+    <div id="touchBtns">${BUTTONS.map((b) => `<button data-key="${b.key}" class="tb ${b.cls || ''}"${b.toggle ? ' data-toggle="1"' : ''}>${b.label}</button>`).join('')}</div>`;
   root.appendChild(el);
 
-  // movement stick
+  // iOS Safari: stop pinch and double-tap zoom while playing
+  for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+
+  // movement stick: appears under the thumb wherever it lands in the left zone
   const zone = el.querySelector('#stickZone');
   const base = el.querySelector('#stickBase');
   const knob = el.querySelector('#stickKnob');
   let stickId = null, cx = 0, cy = 0;
-  const R = 55;
+  const radius = () => base.offsetWidth * 0.4;
   zone.addEventListener('touchstart', (e) => {
+    if (stickId !== null) return;
     const t = e.changedTouches[0];
     stickId = t.identifier; cx = t.clientX; cy = t.clientY;
-    base.style.left = `${cx - 70}px`; base.style.top = `${cy - 70}px`; base.classList.add('on');
+    const h = base.offsetWidth / 2;
+    base.style.left = `${cx - h}px`; base.style.top = `${cy - h}px`; base.classList.add('on');
     e.preventDefault();
   }, { passive: false });
   zone.addEventListener('touchmove', (e) => {
     for (const t of e.changedTouches) {
       if (t.identifier !== stickId) continue;
+      const R = radius();
       let dx = t.clientX - cx, dy = t.clientY - cy;
       const l = Math.hypot(dx, dy);
       if (l > R) { dx *= R / l; dy *= R / l; }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
-      input.analog.x = dx / R; input.analog.y = -dy / R;
+      // small dead zone so a resting thumb does not drift
+      const m = Math.hypot(dx, dy) / R;
+      const k = m < 0.12 ? 0 : (m - 0.12) / 0.88 / (m || 1);
+      input.analog.x = (dx / R) * k; input.analog.y = (-dy / R) * k;
     }
     e.preventDefault();
   }, { passive: false });
@@ -50,15 +73,19 @@ export function setupTouch(input, root) {
     for (const t of e.changedTouches) if (t.identifier === stickId) {
       stickId = null; input.analog.x = input.analog.y = 0;
       knob.style.transform = ''; base.classList.remove('on');
+      base.style.left = base.style.top = '';
     }
   };
   zone.addEventListener('touchend', endStick);
   zone.addEventListener('touchcancel', endStick);
 
-  // look by dragging the right side of the screen
+  // look: drag anywhere that is not the stick or a button
   const look = el.querySelector('#lookZone');
   let lookId = null, lx = 0, ly = 0;
-  look.addEventListener('touchstart', (e) => { const t = e.changedTouches[0]; lookId = t.identifier; lx = t.clientX; ly = t.clientY; e.preventDefault(); }, { passive: false });
+  look.addEventListener('touchstart', (e) => {
+    if (lookId !== null) return;
+    const t = e.changedTouches[0]; lookId = t.identifier; lx = t.clientX; ly = t.clientY; e.preventDefault();
+  }, { passive: false });
   look.addEventListener('touchmove', (e) => {
     for (const t of e.changedTouches) {
       if (t.identifier !== lookId) continue;
@@ -67,7 +94,9 @@ export function setupTouch(input, root) {
     }
     e.preventDefault();
   }, { passive: false });
-  look.addEventListener('touchend', () => { lookId = null; });
+  const endLook = (e) => { for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null; };
+  look.addEventListener('touchend', endLook);
+  look.addEventListener('touchcancel', endLook);
 
   // buttons: hold-style by default, toggles for run/sneak
   el.querySelectorAll('button.tb').forEach((b) => {
@@ -75,6 +104,7 @@ export function setupTouch(input, root) {
     const toggle = !!b.dataset.toggle;
     b.addEventListener('touchstart', (e) => {
       e.preventDefault();
+      navigator.vibrate?.(8);
       if (key === 'Escape') { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' })); return; }
       if (toggle) {
         const on = !input.virtual.has(key);
@@ -88,8 +118,47 @@ export function setupTouch(input, root) {
     b.addEventListener('touchend', up, { passive: false });
     b.addEventListener('touchcancel', up, { passive: false });
   });
+
+  ui = { el, input, btns: Object.fromEntries([...el.querySelectorAll('#touchBtns .tb')].map((b) => [b.dataset.key, b])), riding: null };
   return el;
 }
+
+/**
+ * Per-frame context for the on-screen buttons: relabel them in the skimmer,
+ * hide the ones that do nothing there, and make Use / Board glow when they apply.
+ */
+export function updateTouch({ riding, canUse, canBoard }) {
+  if (!ui) return;
+  if (ui.riding !== riding) {
+    ui.riding = riding;
+    ui.el.classList.toggle('riding', riding);
+    for (const b of BUTTONS) {
+      const btn = ui.btns[b.key];
+      const label = riding ? b.ride : b.label;
+      btn.classList.toggle('hidden', !label);
+      if (label) btn.textContent = label;
+      // drop sneak when boarding so the player is not stuck quiet-walking later
+      if (!label && b.toggle) { ui.input.virtual.delete(b.key); btn.classList.remove('on'); }
+    }
+  }
+  ui.btns.KeyE.classList.toggle('ready', !!canUse);
+  ui.btns.KeyF.classList.toggle('ready', !!canBoard);
+}
+
+/** Release every held touch input, e.g. when the game pauses. */
+export function releaseTouch() {
+  if (!ui) return;
+  ui.input.analog.x = ui.input.analog.y = 0;
+  for (const b of Object.values(ui.btns)) { ui.input.virtual.delete(b.dataset.key); b.classList.remove('on'); }
+}
+
+/** Swap keyboard wording for the on-screen button names on touch devices. */
+const TOUCH_WORDS = [
+  [/\bHold E\b/g, 'Hold USE'], [/\bPress F\b/g, 'Tap BOARD'], [/\bPress R\b/g, 'Tap CALL'], [/\bPress M\b/g, 'Tap MAP'],
+  [/\(C\)/g, '(SNEAK)'], [/\(Q\)/g, '(STAKE)'], [/\(E\)/g, '(USE)'], [/Shift boosts, Space drifts/g, 'BOOST speeds up, DRIFT slides'],
+];
+export const touchWords = (s) => (typeof s === 'string' && isTouch() ? TOUCH_WORDS.reduce((a, [r, t]) => a.replace(r, t), s) : s);
+
 
 // Standard-mapping gamepad: left stick move, right stick look, A jump/drift, X use,
 // Y board, B sneak, RT sprint/boost, LB stake, RB call skimmer, Back map, Start pause.
